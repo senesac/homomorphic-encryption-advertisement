@@ -1,28 +1,23 @@
 import base64
-import time
-from http.server import BaseHTTPRequestHandler
-import json
-
 import binascii
+import json
+from http.server import BaseHTTPRequestHandler
+
 import tenseal
+
+import ad_scores
 
 
 class AdCiphertextHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.send_header('Content-type', 'text/html')
-        self.end_headers()
-        self.wfile.write(b"<h1>Hello World!</h1>")
-
     def do_POST(self):
-        start = time.time()
+        # validate request
         length_header = self.headers.get("Content-Length")
         if length_header is None:
             self.send_error(411, "Content-Length is required")
             return
 
         length = int(length_header)
-        if length < 0:
+        if length <= 0:
             self.send_error(400, "Invalid contents")
             return
 
@@ -32,24 +27,33 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
             self.send_error(400, "Incomplete message")
             return
 
+        # decode json into tenseal objects
         try:
             payload = json.loads(body)
-            context_bytes = base64.b64decode(payload["context"])
-            ciphertext_bytes = base64.b64decode(payload["ciphertext"])
-        except (ValueError, KeyError, TypeError, binascii.Error) as e:
+            public_context_bytes = base64.b64decode(payload["context"])
+            encrypted_profile_bytes = base64.b64decode(payload["ciphertext"])
+        except (ValueError, KeyError, TypeError, binascii.Error):
             self.send_error(400, "Invalid JSON")
             return
 
-        context = tenseal.context_from(context_bytes)
-        encrypted_vector = tenseal.ckks_vector_from(context, ciphertext_bytes)
+        public_context = tenseal.context_from(public_context_bytes)
+        encrypted_profile = tenseal.ckks_vector_from(public_context, encrypted_profile_bytes)
 
-        dot = encrypted_vector.dot(encrypted_vector)
-        response_bytes = dot.serialize()
+        # do encrypted work
+        scores = []
 
+        for ad in ad_scores.ads:
+            encrypted_score = encrypted_profile.dot(ad["scores"].tolist())
+            scores.append({
+                "name": ad["name"],
+                "score": base64.b64encode(encrypted_score.serialize()).decode("ascii")
+            })
+
+        res = json.dumps(scores).encode("utf-8")
+
+        # send final encrypted vector
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Length", str(len(response_bytes)))
+        self.send_header("Content-Length", str(len(res)))
         self.end_headers()
-        self.wfile.write(response_bytes)
-        end = time.time()
-        print(f"Took {end - start:.3} sec")
+        self.wfile.write(res)
