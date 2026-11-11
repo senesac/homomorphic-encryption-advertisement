@@ -6,11 +6,11 @@ import requests
 from ad_targeting.encryption import AdClient
 from ad_targeting.profile import build_profile
 
-startEncryption = time.time() # start timing encryption
+start_encryption_time = time.time() # start timing encryption
 client = AdClient()
 interests = ["sports", "music", "technology"]
 profile = build_profile(interests)
-endEncryption = time.time()   # end timing encryption
+end_encryption_time = time.time()   # end timing encryption
 
 public_context = client.public_context()
 encrypted_profile = client.encrypt(profile)
@@ -40,7 +40,7 @@ decrypted_scores.sort(key=lambda x: x[1], reverse=True)
 print(*decrypted_scores, sep='\n')
 print("\n")
 
-encryption_time = endEncryption - startEncryption
+encryption_time = end_encryption_time - start_encryption_time
 decryption_time = endDecryption - startDecryption
 total = encryption_time + decryption_time + req.elapsed.total_seconds()
 
