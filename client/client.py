@@ -10,10 +10,11 @@ start_encryption_time = time.time() # start timing encryption
 client = AdClient()
 interests = ["sports", "music", "technology"]
 profile = build_profile(interests)
-end_encryption_time = time.time()   # end timing encryption
 
 public_context = client.public_context()
 encrypted_profile = client.encrypt(profile)
+end_encryption_time = time.time()   # end timing encryption
+
 
 url = 'http://localhost:9000'
 

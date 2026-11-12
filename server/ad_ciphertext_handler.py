@@ -1,6 +1,7 @@
 import base64
 import binascii
 import json
+import time
 from http.server import BaseHTTPRequestHandler
 
 import tenseal
@@ -41,6 +42,7 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
 
         # do encrypted work
         scores = []
+        start_request = time.time()
 
         for ad in ad_scores.ads:
             encrypted_score = encrypted_profile.dot(ad["scores"].tolist())
@@ -48,6 +50,7 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
                 "name": ad["name"],
                 "score": base64.b64encode(encrypted_score.serialize()).decode("ascii")
             })
+        end_request = time.time()
 
         res = json.dumps(scores).encode("utf-8")
 
@@ -57,3 +60,4 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(res)))
         self.end_headers()
         self.wfile.write(res)
+        print(end_request - start_request)
