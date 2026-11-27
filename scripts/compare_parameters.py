@@ -5,7 +5,7 @@ Run with:  python -m scripts.compare_parameters
 
 import time
 import numpy as np
-from ad_targeting.encryption import AdClient
+from client.CKKSClientBackend import CKKSClientBackend
 from ad_targeting.fake_data import new_random_source, random_interests
 from ad_targeting.profile import build_profile
 from ad_targeting.settings import PARAMETER_SETS
@@ -15,7 +15,7 @@ random_source = new_random_source(0)
 
 for name, parameters in PARAMETER_SETS.items():
     start = time.perf_counter()
-    client = AdClient(parameters)
+    client = CKKSClientBackend(parameters)
     key_seconds = time.perf_counter() - start
     public_context = client.public_context()
 
@@ -26,11 +26,11 @@ for name, parameters in PARAMETER_SETS.items():
         profile = build_profile(random_interests(random_source))
 
         start = time.perf_counter()
-        encrypted_profile = client.encrypt(profile)
+        encrypted_profile = client.encrypt_data(profile)
         encrypt_seconds += time.perf_counter() - start
 
         start = time.perf_counter()
-        decrypted = client.decrypt(encrypted_profile)
+        decrypted = client.decrypt_data(encrypted_profile)
         decrypt_seconds += time.perf_counter() - start
 
         biggest_error = max(biggest_error, np.abs(decrypted - profile).max())

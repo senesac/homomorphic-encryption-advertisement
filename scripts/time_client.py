@@ -8,7 +8,7 @@ from time import perf_counter
 
 import requests
 
-from ad_targeting.encryption import AdClient
+from client.CKKSClientBackend import CKKSClientBackend
 from ad_targeting.fake_data import new_random_source, random_interests
 from ad_targeting.profile import build_profile
 
@@ -27,12 +27,12 @@ def run_client(url, interests, timeout):
     Total time includes all client work through sorting the decrypted scores.
     """
     start = perf_counter()
-    client = AdClient()
+    client = CKKSClientBackend()
     profile = build_profile(interests)
     setup_end = perf_counter()
 
     public_context = client.public_context()
-    encrypted_profile = client.encrypt(profile)
+    encrypted_profile = client.encrypt_data(profile)
     body = {
         "context": base64.b64encode(public_context).decode("ascii"),
         "ciphertext": base64.b64encode(encrypted_profile).decode("ascii"),
@@ -43,7 +43,7 @@ def run_client(url, interests, timeout):
         response.raise_for_status()
         request_end = perf_counter()
         scores = [
-            (ad["name"], float(client.decrypt(base64.b64decode(ad["score"]))[0]))
+            (ad["name"], float(client.decrypt_data(base64.b64decode(ad["score"]))[0]))
             for ad in response.json()
         ]
         scores.sort(key=lambda pair: pair[1], reverse=True)

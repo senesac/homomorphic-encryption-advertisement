@@ -4,18 +4,18 @@ Run with:  python -m scripts.demo_encryption
 """
 
 import numpy as np
-from ad_targeting.encryption import AdClient
+from client.CKKSClientBackend import CKKSClientBackend
 from ad_targeting.profile import build_profile
 
 np.set_printoptions(precision=5, suppress=True)
 
-client = AdClient()
+client = CKKSClientBackend()
 interests = ["sports", "music", "technology"]
 profile = build_profile(interests)
 
 public_context = client.public_context()
-encrypted_profile = client.encrypt(profile)
-decrypted = client.decrypt(encrypted_profile)
+encrypted_profile = client.encrypt_data(profile)
+decrypted = client.decrypt_data(encrypted_profile)
 
 print(f"Interests: {interests}")
 print(f"Profile: {profile}")

@@ -1,10 +1,7 @@
 import base64
 import binascii
 import json
-import time
 from http.server import BaseHTTPRequestHandler
-
-import tenseal
 
 import ad_scores
 
@@ -17,7 +14,12 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
             self.send_error(411, "Content-Length is required")
             return
 
-        length = int(length_header)
+        try:
+            length = int(length_header)
+        except ValueError:
+            self.send_error(400, "Invalid Content-Length")
+            return
+
         if length <= 0:
             self.send_error(400, "Invalid contents")
             return
@@ -28,31 +30,34 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
             self.send_error(400, "Incomplete message")
             return
 
-        # decode json into tenseal objects
+        # Validate the JSON envelope before loading encryption data.
         try:
             payload = json.loads(body)
-            public_context_bytes = base64.b64decode(payload["context"])
-            encrypted_profile_bytes = base64.b64decode(payload["ciphertext"])
+            if not isinstance(payload, dict):
+                raise ValueError("Expected a JSON object")
+
+            context = payload["context"]
+            ciphertext = payload["ciphertext"]
+            if not isinstance(context, str) or not isinstance(ciphertext, str):
+                raise ValueError("Expected Base64 strings")
+
+            public_context_bytes = base64.b64decode(context, validate=True)
+            encrypted_profile_bytes = base64.b64decode(ciphertext, validate=True)
+            if not public_context_bytes or not encrypted_profile_bytes:
+                raise ValueError("Empty encryption data")
         except (ValueError, KeyError, TypeError, binascii.Error):
-            self.send_error(400, "Invalid JSON")
+            self.send_error(400, "Invalid JSON or Base64 encryption data")
             return
 
-        public_context = tenseal.context_from(public_context_bytes)
-        encrypted_profile = tenseal.ckks_vector_from(public_context, encrypted_profile_bytes)
-
-        # do encrypted work
-        scores = []
-        start_request = time.time()
-
-        for ad in ad_scores.ads:
-            encrypted_score = encrypted_profile.dot(ad["scores"].tolist())
-            scores.append({
-                "name": ad["name"],
-                "score": base64.b64encode(encrypted_score.serialize()).decode("ascii")
-            })
-        end_request = time.time()
-
-        res = json.dumps(scores).encode("utf-8")
+        backend = self.server.encryption_backend
+        try:
+            encrypted_profile = backend.load_profile(
+                public_context_bytes, encrypted_profile_bytes
+            )
+        except (ValueError, TypeError, RuntimeError):
+            self.send_error(400, "Invalid encryption context or ciphertext")
+            return
+        res = backend.score(encrypted_profile, ad_scores.ads)
 
         # send final encrypted vector
         self.send_response(200)
@@ -60,4 +65,3 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(res)))
         self.end_headers()
         self.wfile.write(res)
-        print(end_request - start_request)
