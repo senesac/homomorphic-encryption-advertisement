@@ -3,7 +3,7 @@ import binascii
 import json
 from http.server import BaseHTTPRequestHandler
 
-import ad_scores
+from server import ad_scores
 
 
 class AdCiphertextHandler(BaseHTTPRequestHandler):
@@ -50,6 +50,13 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
             return
 
         backend = self.server.encryption_backend
+        if "scheme" in payload:
+            scheme = payload["scheme"]
+            backends = self.server.encryption_backends
+            if not isinstance(scheme, str) or scheme not in backends:
+                self.send_error(400, "Unsupported encryption scheme")
+                return
+            backend = backends[scheme]
         try:
             encrypted_profile = backend.load_profile(
                 public_context_bytes, encrypted_profile_bytes

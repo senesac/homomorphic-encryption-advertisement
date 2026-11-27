@@ -4,11 +4,11 @@ import numpy as np
 import tenseal
 
 from ClientEncryptionBackend import ClientEncryptionBackend
-from ad_targeting.settings import CHOSEN_PARAMETERS
+from ad_targeting.settings import get_parameters
 
 
 class CKKSClientBackend(ClientEncryptionBackend):
-    def __init__(self, parameters=CHOSEN_PARAMETERS):
+    def __init__(self, parameters=get_parameters("CKKS")):
         super().__init__("CKKS")
         self.context = None
         self.parameters = parameters

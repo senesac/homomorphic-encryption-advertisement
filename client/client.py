@@ -2,10 +2,10 @@ import base64
 
 import requests
 
-from CKKSClientBackend import CKKSClientBackend
+from BFVClientBackend import BFVClientBackend
 from ad_targeting.profile import build_profile
 
-client = CKKSClientBackend()
+client = BFVClientBackend()
 interests = ["sports", "music", "technology"]
 profile = build_profile(interests)
 

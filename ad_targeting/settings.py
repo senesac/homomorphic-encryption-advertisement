@@ -37,9 +37,19 @@ CATEGORIES = [
     # TenSEAL won't create a context that breaks the limit
     
 PARAMETER_SETS = {
-    "small": {"poly_modulus_degree": 4096, "coeff_mod_bit_sizes": [40, 20, 40], "scale_bits": 20},
-    "chosen": {"poly_modulus_degree": 8192, "coeff_mod_bit_sizes": [60, 40, 60], "scale_bits": 40},
-    "large": {"poly_modulus_degree": 16384, "coeff_mod_bit_sizes": [60, 40, 40, 40, 40, 60], "scale_bits": 40},
+    "CKKS": {
+        "small": {"poly_modulus_degree": 4096, "coeff_mod_bit_sizes": [40, 20, 40], "scale_bits": 20},
+        "chosen": {"poly_modulus_degree": 8192, "coeff_mod_bit_sizes": [60, 40, 60], "scale_bits": 40},
+        "large": {"poly_modulus_degree": 16384, "coeff_mod_bit_sizes": [60, 40, 40, 40, 40, 60], "scale_bits": 40},
+    },
+    "BFV": {
+        "chosen": {"poly_modulus_degree": 4096, "plain_modulus": 1032193}
+    }
 }
 
-CHOSEN_PARAMETERS = PARAMETER_SETS["chosen"]
+BFV_SCALE = 100
+
+def get_parameters(scheme, preset="chosen"):
+    from copy import deepcopy
+
+    return deepcopy(PARAMETER_SETS[scheme][preset])
