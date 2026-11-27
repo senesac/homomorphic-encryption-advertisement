@@ -2,8 +2,9 @@ import base64
 import binascii
 import json
 from http.server import BaseHTTPRequestHandler
+from time import perf_counter
 
-import ad_scores
+from server import ad_scores
 
 
 class AdCiphertextHandler(BaseHTTPRequestHandler):
@@ -57,6 +58,7 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
                 self.send_error(400, "Unsupported encryption scheme")
                 return
             backend = backends[scheme]
+        load_start = perf_counter()
         try:
             encrypted_profile = backend.load_profile(
                 public_context_bytes, encrypted_profile_bytes
@@ -64,11 +66,16 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
         except (ValueError, TypeError, RuntimeError):
             self.send_error(400, "Invalid encryption context or ciphertext")
             return
+        load_seconds = perf_counter() - load_start
+        score_start = perf_counter()
         res = backend.score(encrypted_profile, ad_scores.ads)
+        score_seconds = perf_counter() - score_start
 
         # send final encrypted vector
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
         self.send_header("Content-Length", str(len(res)))
+        self.send_header("X-Load-Seconds", str(load_seconds))
+        self.send_header("X-Score-Seconds", str(score_seconds))
         self.end_headers()
         self.wfile.write(res)

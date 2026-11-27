@@ -1,17 +1,26 @@
 from http.server import HTTPServer
 
-from BFVServerBackend import BFVServerBackend
-from ad_ciphertext_handler import AdCiphertextHandler
+from server.BFVServerBackend import BFVServerBackend
+from server.CKKSServerBackend import CKKSBackend
+from server.ad_ciphertext_handler import AdCiphertextHandler
 
 PORT = 9000
 
-server = HTTPServer(('', PORT), AdCiphertextHandler)
-server.encryption_backend = BFVServerBackend()
-print(f"serving at http://localhost:{PORT}")
 
-while True:
-    try:
-        server.handle_request()
-    except:
-        server.server_close()
-        break
+def main():
+    with HTTPServer(("", PORT), AdCiphertextHandler) as server:
+        server.encryption_backends = {
+            "CKKS": CKKSBackend(),
+            "BFV": BFVServerBackend(),
+        }
+        # Requests without a scheme retain the original BFV default.
+        server.encryption_backend = server.encryption_backends["BFV"]
+        print(f"serving at http://localhost:{PORT}", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()

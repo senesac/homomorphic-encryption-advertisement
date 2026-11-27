@@ -2,8 +2,8 @@ import base64
 
 import requests
 
-from BFVClientBackend import BFVClientBackend
 from ad_targeting.profile import build_profile
+from client.BFVClientBackend import BFVClientBackend
 
 client = BFVClientBackend()
 interests = ["sports", "music", "technology"]

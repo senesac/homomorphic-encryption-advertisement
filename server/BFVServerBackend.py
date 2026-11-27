@@ -4,7 +4,7 @@ import json
 import numpy as np
 import tenseal
 
-from ServerEncryptionBackend import ServerEncryptionBackend
+from server.ServerEncryptionBackend import ServerEncryptionBackend
 from ad_targeting.settings import BFV_SCALE
 
 

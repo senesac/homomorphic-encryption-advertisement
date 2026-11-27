@@ -3,7 +3,7 @@
 import numpy as np
 import tenseal
 
-from ClientEncryptionBackend import ClientEncryptionBackend
+from client.ClientEncryptionBackend import ClientEncryptionBackend
 from ad_targeting.settings import get_parameters
 
 

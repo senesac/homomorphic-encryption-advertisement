@@ -3,7 +3,7 @@ import json
 
 import tenseal
 
-from ServerEncryptionBackend import ServerEncryptionBackend
+from server.ServerEncryptionBackend import ServerEncryptionBackend
 
 
 class CKKSBackend(ServerEncryptionBackend):
