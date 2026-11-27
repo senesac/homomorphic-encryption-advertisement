@@ -44,7 +44,7 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
 
             public_context_bytes = base64.b64decode(context, validate=True)
             encrypted_profile_bytes = base64.b64decode(ciphertext, validate=True)
-            if not public_context_bytes or not encrypted_profile_bytes:
+            if not encrypted_profile_bytes:
                 raise ValueError("Empty encryption data")
         except (ValueError, KeyError, TypeError, binascii.Error):
             self.send_error(400, "Invalid JSON or Base64 encryption data")
@@ -58,6 +58,9 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
                 self.send_error(400, "Unsupported encryption scheme")
                 return
             backend = backends[scheme]
+        if backend.scheme != "Plaintext" and not public_context_bytes:
+            self.send_error(400, "Encryption context is required")
+            return
         load_start = perf_counter()
         try:
             encrypted_profile = backend.load_profile(
