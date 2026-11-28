@@ -1,4 +1,4 @@
-"""Compare CKKS, BFV, Paillier, and plaintext clients. Run: python -m scripts.time_client --runs 20."""
+"""Compare CKKS, BFV, Paillier, OU, and plaintext clients. Run: python -m scripts.time_client --runs 20."""
 
 import argparse
 import base64
@@ -16,6 +16,7 @@ from ad_targeting.profile import build_profile
 from ad_targeting.settings import FIXED_SCALE, CATEGORIES
 from client.BFVClientBackend import BFVClientBackend
 from client.CKKSClientBackend import CKKSClientBackend
+from client.OUClientBackend import OUClientBackend
 from client.PaillierClientBackend import PaillierClientBackend
 from client.PlaintextClientBackend import PlaintextClientBackend
 from server.ad_scores import ads
@@ -24,6 +25,7 @@ BACKENDS = {
     "CKKS": CKKSClientBackend,
     "BFV": BFVClientBackend,
     "Paillier": PaillierClientBackend,
+    "OU": OUClientBackend,
     "Plaintext": PlaintextClientBackend,
 }
 PHASES = (
@@ -35,8 +37,8 @@ PHASES = (
 )
 
 
-def run_client(url, interests, timeout, scheme):
-    """Measure client work using fresh HE keys for each run.
+def run_client(url, interests, timeout, scheme, client=None):
+    """Measure a request, creating fresh keys unless an existing client is supplied.
 
     HTTP time includes JSON encoding, upload, server work, and full download.
     Total time includes all client work through sorting the decrypted scores.
@@ -44,7 +46,8 @@ def run_client(url, interests, timeout, scheme):
     Scoring includes plaintext encoding and response serialization.
     """
     start = perf_counter()
-    client = BACKENDS[scheme]()
+    if client is None:
+        client = BACKENDS[scheme]()
     profile = build_profile(interests)
     setup_end = perf_counter()
 
@@ -93,7 +96,7 @@ def run_client(url, interests, timeout, scheme):
         "scheme": scheme,
         "interests": json.dumps(interests),
         "parameters": json.dumps(getattr(client, "parameters", {}), sort_keys=True),
-        "encoding_scale": FIXED_SCALE if scheme == "BFV" else "",
+        "encoding_scale": FIXED_SCALE if scheme in ("BFV", "OU") else "",
         "setup_seconds": setup_end - start,
         "context_seconds": context_end - setup_end,
         "encrypt_seconds": encrypt_end - context_end,
@@ -108,13 +111,16 @@ def run_client(url, interests, timeout, scheme):
     }
 
 
-def run_pair(url, interests, timeout, pair_index):
+def run_pair(url, interests, timeout, pair_index, clients=None):
     # Rotate all schemes through each position; use identical interests per run.
     schemes = list(BACKENDS)
     offset = pair_index % len(schemes)
     schemes = schemes[offset:] + schemes[:offset]
     results = {
-        scheme: run_client(url, interests, timeout, scheme)
+        scheme: run_client(
+            url, interests, timeout, scheme,
+            client=None if clients is None else clients[scheme],
+        )
         for scheme in schemes
     }
     agreement = results["CKKS"]["top_ad"] == results["BFV"]["top_ad"]
@@ -128,7 +134,7 @@ def run_pair(url, interests, timeout, pair_index):
     ]
 
 
-def save_results(rows, output, url):
+def save_results(rows, output, url, *, reuse_keys=False):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -152,15 +158,18 @@ def save_results(rows, output, url):
             runs, [row["total_seconds"] for row in scheme_rows],
             marker="o", label=scheme,
         )
+    key_description = "reused HE keys; initial setup excluded" if reuse_keys else "fresh HE keys each time"
     total_ax.set_title(
-        f"CKKS vs BFV vs Paillier vs Plaintext — {len(rows) // len(BACKENDS)} matched runs"
-        f", fresh HE keys each time\n{url}"
+        f"{' vs '.join(BACKENDS)} — {len(rows) // len(BACKENDS)} matched runs"
+        f", {key_description}\n{url}"
     )
     total_ax.set_ylabel("Total seconds")
     total_ax.legend()
     schemes = list(BACKENDS)
     bottom = [0.0] * len(schemes)
     for key, label in PHASES:
+        if reuse_keys and key == "setup_seconds":
+            label = "Build profile (initial client setup excluded)"
         values = [mean(row[key] for row in grouped[scheme]) for scheme in schemes]
         phases_ax.bar(schemes, values, bottom=bottom, label=label)
         bottom = [base + value for base, value in zip(bottom, values)]
@@ -176,8 +185,17 @@ def save_results(rows, output, url):
     plt.close(fig)
 
 
-def print_summary(rows):
-    print("\nFresh HE keys each run; plaintext has no keys. Times in seconds. HTTP includes server timings.")
+def print_summary(rows, *, reuse_keys=False):
+    if reuse_keys:
+        print("\nReused HE keys; initial client setup excluded from request totals.")
+        print("One-time client setup (seconds; also recorded as initial_setup_seconds):")
+        for scheme in BACKENDS:
+            row = next(row for row in rows if row["scheme"] == scheme)
+            print(f"  {scheme:<9} {row['initial_setup_seconds']:.6f}")
+        print("Public contexts are serialized, sent, and loaded on every request.")
+    else:
+        print("\nFresh HE keys each run; plaintext has no keys.")
+    print("Times in seconds. HTTP includes server timings.")
     print("Scheme   Mean total  Median total  P95 total  Median HTTP  Load/server  Score/server")
     for scheme in BACKENDS:
         selected = [row for row in rows if row["scheme"] == scheme]
@@ -204,7 +222,7 @@ def print_summary(rows):
     ckks = [pair["CKKS"] for pair in paired.values()]
     agreement = mean(row["top_agreement"] for row in ckks)
     print(f"CKKS/BFV selected-ad agreement: {agreement:.1%}")
-    for scheme in ("CKKS", "BFV", "Paillier"):
+    for scheme in (name for name in BACKENDS if name != "Plaintext"):
         differences = [
             pair[scheme]["total_seconds"] - pair["Plaintext"]["total_seconds"]
             for pair in paired.values()
@@ -217,8 +235,13 @@ def print_summary(rows):
     print("Results compare the displayed parameter sets, which differ between schemes.")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(*, reuse_keys=False):
+    description = (
+        "Compare all schemes using one client/key pair per scheme across warmup and measured runs. "
+        "Initial setup is reported separately; public contexts are sent on every request."
+        if reuse_keys else __doc__
+    )
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--url", default="http://localhost:9000")
     parser.add_argument("--runs", type=int, default=20, help="Measured runs of all schemes (default: 20)")
     parser.add_argument("--warmup", type=int, default=1,
@@ -229,26 +252,43 @@ def main():
                         help="Use fixed interests instead of randomizing each pair")
     parser.add_argument("--seed", type=int, default=None,
                         help="Optional seed for reproducible random interests")
-    parser.add_argument("--output", type=Path, default=Path("results/client_timing"),
+    parser.add_argument("--output", type=Path, default=Path("results/client_timing_reused_keys" if reuse_keys else "results/client_timing"),
                         help="Output path stem for comparison CSV and PNG files")
     args = parser.parse_args()
     if args.runs < 1 or args.warmup < 0 or not np.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("runs and timeout must be positive; warmup must be nonnegative")
+
+    # Fail before timing other schemes if the HEU environment is unavailable.
+    from ad_targeting.ou import get_heu
+    try:
+        get_heu()
+    except RuntimeError as error:
+        parser.exit(1, f"{error}\n")
 
     # Fail before sending requests if the plot dependency is missing.
     import matplotlib  # noqa: F401
 
     random_source = new_random_source(args.seed)
     warmup_source = new_random_source(args.seed)
+    clients = None
+    initial_setup = {}
+    if reuse_keys:
+        clients = {}
+        print("Creating one client per scheme (excluded from request totals)", flush=True)
+        for scheme, factory in BACKENDS.items():
+            start = perf_counter()
+            clients[scheme] = factory()
+            initial_setup[scheme] = perf_counter() - start
+
     rows = []
     try:
         print("warmup (all schemes)")
         for i in range(args.warmup):
             interests = args.interests or random_interests(warmup_source)
-            run_pair(args.url, interests, args.timeout, i)
+            run_pair(args.url, interests, args.timeout, i, clients=clients)
         for i in range(args.runs):
             interests = args.interests or random_interests(random_source)
-            rows.extend(run_pair(args.url, interests, args.timeout, i))
+            rows.extend(run_pair(args.url, interests, args.timeout, i, clients=clients))
             print(f"\r{i + 1}/{args.runs} matched runs", end="", flush=True)
         print("\ndone")
     except requests.RequestException as error:
@@ -258,8 +298,12 @@ def main():
         )
     except ValueError as error:
         parser.exit(1, f"Invalid benchmark response: {error}\n")
-    save_results(rows, args.output, args.url)
-    print_summary(rows)
+    if reuse_keys:
+        for row in rows:
+            row["key_mode"] = "reused"
+            row["initial_setup_seconds"] = initial_setup[row["scheme"]]
+    save_results(rows, args.output, args.url, reuse_keys=reuse_keys)
+    print_summary(rows, reuse_keys=reuse_keys)
     print(f"Saved {args.output.with_suffix('.csv')} and {args.output.with_suffix('.png')}")
 
 

@@ -6,6 +6,7 @@ import requests
 from ad_targeting.profile import build_profile
 from client.BFVClientBackend import BFVClientBackend
 from client.CKKSClientBackend import CKKSClientBackend
+from client.OUClientBackend import OUClientBackend
 from client.PaillierClientBackend import PaillierClientBackend
 from client.PlaintextClientBackend import PlaintextClientBackend
 
@@ -13,6 +14,7 @@ BACKENDS = {
     "BFV": BFVClientBackend,
     "CKKS": CKKSClientBackend,
     "Paillier": PaillierClientBackend,
+    "OU": OUClientBackend,
     "Plaintext": PlaintextClientBackend,
 }
 parser = argparse.ArgumentParser(description="Request encrypted ad scores")

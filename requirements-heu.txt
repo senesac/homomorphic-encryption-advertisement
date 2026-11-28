@@ -1,0 +1,8 @@
+# HEU wheel validated on Linux x86_64 with Python 3.10.
+sf-heu==0.6.0b0
+numpy
+requests
+tenseal
+phe
+gmpy2
+matplotlib
