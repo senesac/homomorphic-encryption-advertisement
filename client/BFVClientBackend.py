@@ -2,7 +2,7 @@ import numpy as np
 import tenseal
 
 from client.ClientEncryptionBackend import ClientEncryptionBackend
-from ad_targeting.settings import get_parameters, BFV_SCALE
+from ad_targeting.settings import get_parameters, FIXED_SCALE
 
 
 class BFVClientBackend(ClientEncryptionBackend):
@@ -26,10 +26,10 @@ class BFVClientBackend(ClientEncryptionBackend):
         return public_copy.serialize(save_galois_keys=True)
 
     def encrypt_data(self, data):
-        encoded = np.rint(np.asarray(data) * BFV_SCALE).astype(np.int64)
+        encoded = np.rint(np.asarray(data) * FIXED_SCALE).astype(np.int64)
         return tenseal.bfv_vector(self.context, encoded.tolist()).serialize()
 
     def decrypt_data(self, data):
         encrypted_vector = tenseal.bfv_vector_from(self.context, data)
         scores = np.array(encrypted_vector.decrypt())
-        return scores / (BFV_SCALE ** 2)
+        return scores / (FIXED_SCALE ** 2)

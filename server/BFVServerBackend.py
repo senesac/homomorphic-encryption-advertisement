@@ -4,8 +4,8 @@ import json
 import numpy as np
 import tenseal
 
+from ad_targeting.settings import FIXED_SCALE
 from server.ServerEncryptionBackend import ServerEncryptionBackend
-from ad_targeting.settings import BFV_SCALE
 
 
 class BFVServerBackend(ServerEncryptionBackend):
@@ -19,7 +19,7 @@ class BFVServerBackend(ServerEncryptionBackend):
     def score(self, encrypted_profile, weights):
         scores = []
         for ad in weights:
-            encoded_weights = np.rint(ad["scores"] * BFV_SCALE).astype(np.int64)
+            encoded_weights = np.rint(ad["scores"] * FIXED_SCALE).astype(np.int64)
             encrypted_score = encrypted_profile.dot(encoded_weights.tolist())
             scores.append({
                 "name": ad["name"],

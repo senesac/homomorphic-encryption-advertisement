@@ -42,12 +42,15 @@ PARAMETER_SETS = {
         "chosen": {"poly_modulus_degree": 8192, "coeff_mod_bit_sizes": [60, 40, 60], "scale_bits": 40},
         "large": {"poly_modulus_degree": 16384, "coeff_mod_bit_sizes": [60, 40, 40, 40, 40, 60], "scale_bits": 40},
     },
+    "Paillier": {
+        "chosen": {"n_length": 3072}
+    },
     "BFV": {
         "chosen": {"poly_modulus_degree": 4096, "plain_modulus": 1032193}
     }
 }
 
-BFV_SCALE = 100
+FIXED_SCALE = 100
 
 def get_parameters(scheme, preset="chosen"):
     from copy import deepcopy

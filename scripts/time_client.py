@@ -1,4 +1,4 @@
-"""Compare CKKS, BFV, and plaintext clients. Run: python -m scripts.time_client --runs 20."""
+"""Compare CKKS, BFV, Paillier, and plaintext clients. Run: python -m scripts.time_client --runs 20."""
 
 import argparse
 import base64
@@ -13,15 +13,17 @@ import requests
 
 from ad_targeting.fake_data import new_random_source, random_interests
 from ad_targeting.profile import build_profile
-from ad_targeting.settings import BFV_SCALE, CATEGORIES
+from ad_targeting.settings import FIXED_SCALE, CATEGORIES
 from client.BFVClientBackend import BFVClientBackend
 from client.CKKSClientBackend import CKKSClientBackend
+from client.PaillierClientBackend import PaillierClientBackend
 from client.PlaintextClientBackend import PlaintextClientBackend
 from server.ad_scores import ads
 
 BACKENDS = {
     "CKKS": CKKSClientBackend,
     "BFV": BFVClientBackend,
+    "Paillier": PaillierClientBackend,
     "Plaintext": PlaintextClientBackend,
 }
 PHASES = (
@@ -91,7 +93,7 @@ def run_client(url, interests, timeout, scheme):
         "scheme": scheme,
         "interests": json.dumps(interests),
         "parameters": json.dumps(getattr(client, "parameters", {}), sort_keys=True),
-        "encoding_scale": BFV_SCALE if scheme == "BFV" else "",
+        "encoding_scale": FIXED_SCALE if scheme == "BFV" else "",
         "setup_seconds": setup_end - start,
         "context_seconds": context_end - setup_end,
         "encrypt_seconds": encrypt_end - context_end,
@@ -151,7 +153,7 @@ def save_results(rows, output, url):
             marker="o", label=scheme,
         )
     total_ax.set_title(
-        f"CKKS vs BFV vs Plaintext — {len(rows) // len(BACKENDS)} matched runs"
+        f"CKKS vs BFV vs Paillier vs Plaintext — {len(rows) // len(BACKENDS)} matched runs"
         f", fresh HE keys each time\n{url}"
     )
     total_ax.set_ylabel("Total seconds")
@@ -202,7 +204,7 @@ def print_summary(rows):
     ckks = [pair["CKKS"] for pair in paired.values()]
     agreement = mean(row["top_agreement"] for row in ckks)
     print(f"CKKS/BFV selected-ad agreement: {agreement:.1%}")
-    for scheme in ("CKKS", "BFV"):
+    for scheme in ("CKKS", "BFV", "Paillier"):
         differences = [
             pair[scheme]["total_seconds"] - pair["Plaintext"]["total_seconds"]
             for pair in paired.values()
@@ -218,9 +220,9 @@ def print_summary(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://localhost:9000")
-    parser.add_argument("--runs", type=int, default=20, help="Measured runs of all three schemes (default: 20)")
+    parser.add_argument("--runs", type=int, default=20, help="Measured runs of all schemes (default: 20)")
     parser.add_argument("--warmup", type=int, default=1,
-                        help="Unmeasured runs of all three schemes (default: 1)")
+                        help="Unmeasured runs of all schemes (default: 1)")
     parser.add_argument("--timeout", type=float, default=120,
                         help="HTTP connect/read timeout in seconds (default: 120)")
     parser.add_argument("--interests", nargs="+", choices=CATEGORIES,
@@ -240,7 +242,7 @@ def main():
     warmup_source = new_random_source(args.seed)
     rows = []
     try:
-        print("warmup (all three schemes)")
+        print("warmup (all schemes)")
         for i in range(args.warmup):
             interests = args.interests or random_interests(warmup_source)
             run_pair(args.url, interests, args.timeout, i)

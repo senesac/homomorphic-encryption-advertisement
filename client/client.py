@@ -1,11 +1,24 @@
+import argparse
 import base64
 
 import requests
 
 from ad_targeting.profile import build_profile
 from client.BFVClientBackend import BFVClientBackend
+from client.CKKSClientBackend import CKKSClientBackend
+from client.PaillierClientBackend import PaillierClientBackend
+from client.PlaintextClientBackend import PlaintextClientBackend
 
-client = BFVClientBackend()
+BACKENDS = {
+    "BFV": BFVClientBackend,
+    "CKKS": CKKSClientBackend,
+    "Paillier": PaillierClientBackend,
+    "Plaintext": PlaintextClientBackend,
+}
+parser = argparse.ArgumentParser(description="Request encrypted ad scores")
+parser.add_argument("--scheme", choices=BACKENDS, default="BFV")
+args = parser.parse_args()
+client = BACKENDS[args.scheme]()
 interests = ["sports", "music", "technology"]
 profile = build_profile(interests)
 
@@ -15,11 +28,12 @@ encrypted_profile = client.encrypt_data(profile)
 url = 'http://localhost:9000'
 
 req_body = {
+    "scheme": client.scheme,
     "context": base64.b64encode(public_context).decode("ascii"),
     "ciphertext": base64.b64encode(encrypted_profile).decode("ascii"),
 }
 
-req = requests.post(url, json=req_body, timeout=30)
+req = requests.post(url, json=req_body, timeout=120)
 
 req.raise_for_status()
 decrypted_scores = []
