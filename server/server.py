@@ -1,11 +1,9 @@
 from http.server import HTTPServer
 
-from server.BFVServerBackend import BFVServerBackend
-from server.CKKSServerBackend import CKKSBackend
-from server.OUServerBackend import OUServerBackend
-from server.PaillierServerBackend import PaillierServerBackend
-from server.PlaintextServerBackend import PlaintextServerBackend
 from server.ad_ciphertext_handler import AdCiphertextHandler
+from server.encryption.BFVServer import BFVServerBackend
+from server.encryption.CKKSServer import CKKSBackend
+from server.encryption.PlaintextServer import PlaintextServer
 
 PORT = 9000
 
@@ -15,9 +13,7 @@ def main():
         server.encryption_backends = {
             "CKKS": CKKSBackend(),
             "BFV": BFVServerBackend(),
-            "Paillier": PaillierServerBackend(),
-            "OU": OUServerBackend(),
-            "Plaintext": PlaintextServerBackend(),
+            "Plaintext": PlaintextServer(),
         }
         # Requests without a scheme retain the original BFV default.
         server.encryption_backend = server.encryption_backends["BFV"]

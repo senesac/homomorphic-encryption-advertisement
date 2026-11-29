@@ -5,7 +5,7 @@ import numpy as np
 import tenseal
 
 from ad_targeting.settings import FIXED_SCALE
-from server.ServerEncryptionBackend import ServerEncryptionBackend
+from server.encryption.ServerEncryption import ServerEncryptionBackend
 
 
 class BFVServerBackend(ServerEncryptionBackend):

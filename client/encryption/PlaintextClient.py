@@ -2,7 +2,7 @@ import json
 
 import numpy as np
 
-from client.ClientEncryptionBackend import ClientEncryptionBackend
+from client.encryption.ClientEncryption import ClientEncryptionBackend
 
 
 class PlaintextClientBackend(ClientEncryptionBackend):

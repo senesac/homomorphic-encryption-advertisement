@@ -42,9 +42,11 @@ PARAMETER_SETS = {
         "chosen": {"poly_modulus_degree": 8192, "coeff_mod_bit_sizes": [60, 40, 60], "scale_bits": 40},
         "large": {"poly_modulus_degree": 16384, "coeff_mod_bit_sizes": [60, 40, 40, 40, 40, 60], "scale_bits": 40},
     },
-    # HEU interprets key_size as the OU public modulus size.
     "OU": {
         "chosen": {"key_size": 3072}
+    },
+    "ElGamal": {
+        "chosen": {"key_size": 256}
     },
     "Paillier": {
         "chosen": {"n_length": 3072}

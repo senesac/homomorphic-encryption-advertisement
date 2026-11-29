@@ -2,19 +2,21 @@ import argparse
 import base64
 
 import requests
-
-from ad_targeting.profile import build_profile
-from client.BFVClientBackend import BFVClientBackend
-from client.CKKSClientBackend import CKKSClientBackend
+from client.ElGamalClientBackend import ElGamalClientBackend
 from client.OUClientBackend import OUClientBackend
 from client.PaillierClientBackend import PaillierClientBackend
-from client.PlaintextClientBackend import PlaintextClientBackend
+
+from ad_targeting.profile import build_profile
+from client.encryption.BFVClient import BFVClientBackend
+from client.encryption.CKKSClient import CKKSClientBackend
+from client.encryption.PlaintextClient import PlaintextClientBackend
 
 BACKENDS = {
     "BFV": BFVClientBackend,
     "CKKS": CKKSClientBackend,
     "Paillier": PaillierClientBackend,
     "OU": OUClientBackend,
+    "ElGamal": ElGamalClientBackend,
     "Plaintext": PlaintextClientBackend,
 }
 parser = argparse.ArgumentParser(description="Request encrypted ad scores")

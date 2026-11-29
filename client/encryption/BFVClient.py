@@ -1,8 +1,8 @@
 import numpy as np
 import tenseal
 
-from client.ClientEncryptionBackend import ClientEncryptionBackend
 from ad_targeting.settings import get_parameters, FIXED_SCALE
+from client.encryption.ClientEncryption import ClientEncryptionBackend
 
 
 class BFVClientBackend(ClientEncryptionBackend):

@@ -1,4 +1,4 @@
-"""Compare CKKS, BFV, Paillier, OU, and plaintext clients. Run: python -m scripts.time_client --runs 20."""
+"""Compare CKKS, BFV, Paillier, OU, ElGamal, and plaintext clients. Run: python -m scripts.time_client --runs 20."""
 
 import argparse
 import base64
@@ -14,11 +14,9 @@ import requests
 from ad_targeting.fake_data import new_random_source, random_interests
 from ad_targeting.profile import build_profile
 from ad_targeting.settings import FIXED_SCALE, CATEGORIES
-from client.BFVClientBackend import BFVClientBackend
-from client.CKKSClientBackend import CKKSClientBackend
-from client.OUClientBackend import OUClientBackend
-from client.PaillierClientBackend import PaillierClientBackend
-from client.PlaintextClientBackend import PlaintextClientBackend
+from client.encryption.BFVClient import BFVClientBackend
+from client.encryption.CKKSClient import CKKSClientBackend
+from client.encryption.PlaintextClient import PlaintextClientBackend
 from server.ad_scores import ads
 
 BACKENDS = {
@@ -26,6 +24,7 @@ BACKENDS = {
     "BFV": BFVClientBackend,
     "Paillier": PaillierClientBackend,
     "OU": OUClientBackend,
+    "ElGamal": ElGamalClientBackend,
     "Plaintext": PlaintextClientBackend,
 }
 PHASES = (
@@ -96,7 +95,7 @@ def run_client(url, interests, timeout, scheme, client=None):
         "scheme": scheme,
         "interests": json.dumps(interests),
         "parameters": json.dumps(getattr(client, "parameters", {}), sort_keys=True),
-        "encoding_scale": FIXED_SCALE if scheme in ("BFV", "OU") else "",
+        "encoding_scale": FIXED_SCALE if scheme in ("BFV", "OU", "ElGamal") else "",
         "setup_seconds": setup_end - start,
         "context_seconds": context_end - setup_end,
         "encrypt_seconds": encrypt_end - context_end,
@@ -259,7 +258,7 @@ def main(*, reuse_keys=False):
         parser.error("runs and timeout must be positive; warmup must be nonnegative")
 
     # Fail before timing other schemes if the HEU environment is unavailable.
-    from ad_targeting.ou import get_heu
+    from ad_targeting.heu import get_heu
     try:
         get_heu()
     except RuntimeError as error:

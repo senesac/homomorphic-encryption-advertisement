@@ -4,8 +4,9 @@ Run with:  python -m scripts.demo_encryption
 """
 
 import numpy as np
-from client.CKKSClientBackend import CKKSClientBackend
+
 from ad_targeting.profile import build_profile
+from client.encryption.CKKSClient import CKKSClientBackend
 
 np.set_printoptions(precision=5, suppress=True)
 

@@ -3,11 +3,11 @@ import json
 
 import numpy as np
 
-from server.ServerEncryptionBackend import ServerEncryptionBackend
 from ad_targeting.settings import CATEGORIES
+from server.encryption.ServerEncryption import ServerEncryptionBackend
 
 
-class PlaintextServerBackend(ServerEncryptionBackend):
+class PlaintextServer(ServerEncryptionBackend):
     def __init__(self):
         super().__init__("Plaintext")
 

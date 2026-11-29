@@ -4,11 +4,13 @@ Run with:  python -m scripts.compare_parameters
 """
 
 import time
+
 import numpy as np
-from client.CKKSClientBackend import CKKSClientBackend
+
 from ad_targeting.fake_data import new_random_source, random_interests
 from ad_targeting.profile import build_profile
 from ad_targeting.settings import PARAMETER_SETS
+from client.encryption.CKKSClient import CKKSClientBackend
 
 RUNS = 20
 random_source = new_random_source(0)

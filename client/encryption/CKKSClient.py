@@ -3,8 +3,8 @@
 import numpy as np
 import tenseal
 
-from client.ClientEncryptionBackend import ClientEncryptionBackend
 from ad_targeting.settings import get_parameters
+from client.encryption.ClientEncryption import ClientEncryptionBackend
 
 
 class CKKSClientBackend(ClientEncryptionBackend):
