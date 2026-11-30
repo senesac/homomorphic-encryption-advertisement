@@ -3,7 +3,7 @@ import binascii
 import json
 from http.server import BaseHTTPRequestHandler
 
-import ad_scores
+from server.ad_scores import ads
 
 
 class AdCiphertextHandler(BaseHTTPRequestHandler):
@@ -67,7 +67,7 @@ class AdCiphertextHandler(BaseHTTPRequestHandler):
         except (ValueError, TypeError, RuntimeError):
             self.send_error(400, "Invalid encryption context or ciphertext")
             return
-        res = backend.score(encrypted_profile, ad_scores.ads)
+        res = backend.score(encrypted_profile, ads)
 
         # send final encrypted vector
         self.send_response(200)
