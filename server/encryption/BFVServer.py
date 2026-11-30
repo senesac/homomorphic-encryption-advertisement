@@ -5,10 +5,10 @@ import numpy as np
 import tenseal
 
 from ad_targeting.settings import FIXED_SCALE
-from server.encryption.ServerEncryption import ServerEncryptionBackend
+from server.encryption.ServerEncryption import ServerEncryption
 
 
-class BFVServerBackend(ServerEncryptionBackend):
+class BFVServer(ServerEncryption):
     def __init__(self):
         super().__init__("BFV")
 

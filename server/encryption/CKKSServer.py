@@ -3,10 +3,10 @@ import json
 
 import tenseal
 
-from server.encryption.ServerEncryption import ServerEncryptionBackend
+from server.encryption.ServerEncryption import ServerEncryption
 
 
-class CKKSBackend(ServerEncryptionBackend):
+class CKKS(ServerEncryption):
     def __init__(self):
         super().__init__("CKKS")
 

@@ -1,6 +1,6 @@
 from abc import abstractmethod, ABC
 
-class ClientEncryptionBackend(ABC):
+class ClientEncryption(ABC):
     def __init__(self, scheme):
         self.scheme = scheme
 

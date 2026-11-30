@@ -2,10 +2,10 @@ import numpy as np
 import tenseal
 
 from ad_targeting.settings import get_parameters, FIXED_SCALE
-from client.encryption.ClientEncryption import ClientEncryptionBackend
+from client.encryption.ClientEncryption import ClientEncryption
 
 
-class BFVClientBackend(ClientEncryptionBackend):
+class BFVClient(ClientEncryption):
     def __init__(self, parameters=get_parameters("BFV")):
         super().__init__("BFV")
         self.context = None

@@ -10,14 +10,14 @@ import numpy as np
 from ad_targeting.fake_data import new_random_source, random_interests
 from ad_targeting.profile import build_profile
 from ad_targeting.settings import PARAMETER_SETS
-from client.encryption.CKKSClient import CKKSClientBackend
+from client.encryption.CKKSClient import CKKSClient
 
 RUNS = 20
 random_source = new_random_source(0)
 
 for name, parameters in PARAMETER_SETS.items():
     start = time.perf_counter()
-    client = CKKSClientBackend(parameters)
+    client = CKKSClient(parameters)
     key_seconds = time.perf_counter() - start
     public_context = client.public_context()
 

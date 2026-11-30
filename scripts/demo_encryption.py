@@ -6,11 +6,11 @@ Run with:  python -m scripts.demo_encryption
 import numpy as np
 
 from ad_targeting.profile import build_profile
-from client.encryption.CKKSClient import CKKSClientBackend
+from client.encryption.CKKSClient import CKKSClient
 
 np.set_printoptions(precision=5, suppress=True)
 
-client = CKKSClientBackend()
+client = CKKSClient()
 interests = ["sports", "music", "technology"]
 profile = build_profile(interests)
 

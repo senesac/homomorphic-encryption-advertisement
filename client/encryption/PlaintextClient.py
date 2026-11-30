@@ -2,10 +2,10 @@ import json
 
 import numpy as np
 
-from client.encryption.ClientEncryption import ClientEncryptionBackend
+from client.encryption.ClientEncryption import ClientEncryption
 
 
-class PlaintextClientBackend(ClientEncryptionBackend):
+class PlaintextClient(ClientEncryption):
     def __init__(self):
         super().__init__("Plaintext")
         self.parameters = {}
