@@ -3,7 +3,7 @@ import binascii
 import json
 from http.server import BaseHTTPRequestHandler
 
-import ad_scores
+from server import ad_scores
 
 
 class AdCiphertextHandler(BaseHTTPRequestHandler):

@@ -2,20 +2,16 @@ import argparse
 import base64
 
 import requests
-from client.ElGamalClientBackend import ElGamalClientBackend
-from client.OUClientBackend import OUClientBackend
-from client.PaillierClientBackend import PaillierClientBackend
 
 from ad_targeting.profile import build_profile
 from client.encryption.BFVClient import BFVClientBackend
 from client.encryption.CKKSClient import CKKSClientBackend
+from client.encryption.ElGamalClient import ElGamalClientBackend
 from client.encryption.PlaintextClient import PlaintextClientBackend
 
 BACKENDS = {
     "BFV": BFVClientBackend,
     "CKKS": CKKSClientBackend,
-    "Paillier": PaillierClientBackend,
-    "OU": OUClientBackend,
     "ElGamal": ElGamalClientBackend,
     "Plaintext": PlaintextClientBackend,
 }

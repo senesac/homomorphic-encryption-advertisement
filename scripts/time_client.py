@@ -16,14 +16,15 @@ from ad_targeting.profile import build_profile
 from ad_targeting.settings import FIXED_SCALE, CATEGORIES
 from client.encryption.BFVClient import BFVClientBackend
 from client.encryption.CKKSClient import CKKSClientBackend
+from client.encryption.ElGamalClient import ElGamalClientBackend
 from client.encryption.PlaintextClient import PlaintextClientBackend
 from server.ad_scores import ads
 
 BACKENDS = {
     "CKKS": CKKSClientBackend,
     "BFV": BFVClientBackend,
-    "Paillier": PaillierClientBackend,
-    "OU": OUClientBackend,
+    #"Paillier": PaillierClientBackend,
+    #"OU": OUClientBackend,
     "ElGamal": ElGamalClientBackend,
     "Plaintext": PlaintextClientBackend,
 }

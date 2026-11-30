@@ -3,6 +3,7 @@ from http.server import HTTPServer
 from server.ad_ciphertext_handler import AdCiphertextHandler
 from server.encryption.BFVServer import BFVServerBackend
 from server.encryption.CKKSServer import CKKSBackend
+from server.encryption.ElGamalServer import ElGamalServerBackend
 from server.encryption.PlaintextServer import PlaintextServer
 
 PORT = 9000
@@ -13,6 +14,7 @@ def main():
         server.encryption_backends = {
             "CKKS": CKKSBackend(),
             "BFV": BFVServerBackend(),
+            "ElGamal": ElGamalServerBackend(),
             "Plaintext": PlaintextServer(),
         }
         # Requests without a scheme retain the original BFV default.
