@@ -57,6 +57,7 @@ PARAMETER_SETS = {
 }
 
 FIXED_SCALE = 100
+PUBLIC_CONTEXT_CACHE_SIZE = 8
 
 def get_parameters(scheme, preset="chosen"):
     from copy import deepcopy

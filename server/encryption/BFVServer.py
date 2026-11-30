@@ -13,7 +13,7 @@ class BFVServer(ServerEncryption):
         super().__init__("BFV")
 
     def load_profile(self, context_bytes, ciphertext_bytes):
-        context = tenseal.context_from(context_bytes)
+        context = self.get_context(context_bytes, tenseal.context_from)
         return tenseal.bfv_vector_from(context, ciphertext_bytes)
 
     def score(self, encrypted_profile, weights):

@@ -11,7 +11,7 @@ class CKKS(ServerEncryption):
         super().__init__("CKKS")
 
     def load_profile(self, context_bytes, ciphertext_bytes):
-        context = tenseal.context_from(context_bytes)
+        context = self.get_context(context_bytes, tenseal.context_from)
         return tenseal.ckks_vector_from(context, ciphertext_bytes)
 
     def score(self, encrypted_profile, weights):
