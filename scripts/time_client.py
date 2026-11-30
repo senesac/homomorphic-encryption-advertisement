@@ -1,310 +1,270 @@
-"""Compare CKKS, BFV, Paillier, OU, ElGamal, and plaintext clients. Run: python -m scripts.time_client --runs 20."""
-
 import argparse
 import base64
 import csv
-import json
 from pathlib import Path
-from statistics import mean, median
+from statistics import mean
 from time import perf_counter
 
-import numpy as np
 import requests
 
 from ad_targeting.fake_data import new_random_source, random_interests
 from ad_targeting.profile import build_profile
-from ad_targeting.settings import FIXED_SCALE, CATEGORIES
-from client.encryption.BFVClient import BFVClientBackend
-from client.encryption.CKKSClient import CKKSClientBackend
-from client.encryption.PlaintextClient import PlaintextClientBackend
-from server.ad_scores import ads
+from client.encryption.BFVClient import BFVClient
+from client.encryption.CKKSClient import CKKSClient
+from client.encryption.OUClient import OUClient
+from client.encryption.PaillierClient import PaillierClient
+from client.encryption.PlaintextClient import PlaintextClient
 
 BACKENDS = {
-    "CKKS": CKKSClientBackend,
-    "BFV": BFVClientBackend,
-    "Paillier": PaillierClientBackend,
-    "OU": OUClientBackend,
-    "ElGamal": ElGamalClientBackend,
-    "Plaintext": PlaintextClientBackend,
+    "CKKS": CKKSClient,
+    "BFV": BFVClient,
+    "Paillier": PaillierClient,
+    "OU": OUClient,
+    "Plaintext": PlaintextClient,
 }
 PHASES = (
-    ("setup_seconds", "Client setup + profile (keys for HE)"),
+    ("setup_seconds", "Client setup + profile + key generation"),
     ("context_seconds", "Serialize public context"),
-    ("encrypt_seconds", "Encode + serialize + Base64 (encrypt for HE)"),
+    ("encrypt_seconds", "Encode + serialize + Base64 + encryption"),
     ("request_seconds", "HTTP round trip"),
-    ("decrypt_seconds", "Decode + sort (decrypt for HE)"),
+    ("decrypt_seconds", "Decode + sort + decryption"),
 )
 
+def runClient(url, interests, timeout, scheme, client=None):
+    start = perf_counter() # start timing
 
-def run_client(url, interests, timeout, scheme, client=None):
-    """Measure a request, creating fresh keys unless an existing client is supplied.
-
-    HTTP time includes JSON encoding, upload, server work, and full download.
-    Total time includes all client work through sorting the decrypted scores.
-    Server loading/scoring times are subsets of HTTP time, not extra phases.
-    Scoring includes plaintext encoding and response serialization.
-    """
-    start = perf_counter()
     if client is None:
         client = BACKENDS[scheme]()
     profile = build_profile(interests)
-    setup_end = perf_counter()
+
+    profile_end = perf_counter() # end of client setup and profile construction
 
     public_context = client.public_context()
-    context_end = perf_counter()
+
+    context_end = perf_counter() # end of context
+
     encrypted_profile = client.encrypt_data(profile)
     body = {
         "scheme": scheme,
         "context": base64.b64encode(public_context).decode("ascii"),
-        "ciphertext": base64.b64encode(encrypted_profile).decode("ascii"),
+        "ciphertext": base64.b64encode(encrypted_profile).decode("ascii")
     }
-    encrypt_end = perf_counter()
 
-    with requests.post(url, json=body, timeout=timeout) as response:
-        response.raise_for_status()
-        request_end = perf_counter()
-        scores = [
-            (ad["name"], float(client.decrypt_data(base64.b64decode(ad["score"]))[0]))
-            for ad in response.json()
-        ]
-        scores.sort(key=lambda pair: pair[1], reverse=True)
-        end = perf_counter()
-        response_bytes = len(response.content)
-        server_timings = {}
-        for key, header in (
-            ("server_load_seconds", "X-Load-Seconds"),
-            ("server_score_seconds", "X-Score-Seconds"),
-        ):
-            value = response.headers.get(header)
-            if value is None:
-                server_timings[key] = ""
-            else:
-                seconds = float(value)
-                if not np.isfinite(seconds) or seconds < 0:
-                    raise ValueError(f"Invalid {header} timing header")
-                server_timings[key] = seconds
+    encryption_end = perf_counter() # end of encryption
 
-    expected_names = {ad["name"] for ad in ads}
-    score_map = dict(scores)
-    if len(scores) != len(expected_names) or score_map.keys() != expected_names:
-        raise ValueError("Server returned a different ad set from server/ad_scores.py")
-    if not all(np.isfinite(value) for value in score_map.values()):
-        raise ValueError(f"{scheme} returned a non-finite score")
-    top_ad = scores[0][0]
+    req = requests.post(url, json=body, timeout=timeout)
+    req.raise_for_status()
+
+    req_end = perf_counter() # end of the server response
+
+    scores = []
+    for ad in req.json():
+        encrypted_bytes = base64.b64decode(ad["score"])
+        score = client.decrypt_data(encrypted_bytes)[0]
+        score_pair = [ad["name"], float(score)]
+        scores.append(score_pair)
+
+    scores.sort(key=lambda x: x[1], reverse=True)
+
+    end = perf_counter()
+
     return {
         "scheme": scheme,
-        "interests": json.dumps(interests),
-        "parameters": json.dumps(getattr(client, "parameters", {}), sort_keys=True),
-        "encoding_scale": FIXED_SCALE if scheme in ("BFV", "OU", "ElGamal") else "",
-        "setup_seconds": setup_end - start,
-        "context_seconds": context_end - setup_end,
-        "encrypt_seconds": encrypt_end - context_end,
-        "request_seconds": request_end - encrypt_end,
-        "decrypt_seconds": end - request_end,
+        "setup_seconds": profile_end - start,
+        "context_seconds": context_end - profile_end,
+        "encrypt_seconds": encryption_end - context_end,
+        "request_seconds": req_end - encryption_end,
+        "decrypt_seconds": end - req_end,
         "total_seconds": end - start,
-        **server_timings,
-        "public_context_bytes": len(public_context),
-        "ciphertext_bytes": len(encrypted_profile),
-        "response_bytes": response_bytes,
-        "top_ad": top_ad,
+        "public_context_size": len(public_context),
+        "ciphertext_size": len(encrypted_profile),
+        "response_size": len(req.content)
     }
 
+def save(path, data):
+    output_path = path
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
-def run_pair(url, interests, timeout, pair_index, clients=None):
-    # Rotate all schemes through each position; use identical interests per run.
-    schemes = list(BACKENDS)
-    offset = pair_index % len(schemes)
-    schemes = schemes[offset:] + schemes[:offset]
-    results = {
-        scheme: run_client(
-            url, interests, timeout, scheme,
-            client=None if clients is None else clients[scheme],
-        )
-        for scheme in schemes
-    }
-    agreement = results["CKKS"]["top_ad"] == results["BFV"]["top_ad"]
-    return [
-        {
-            "run": pair_index + 1,
-            **results[scheme],
-            "top_agreement": agreement,
-        }
-        for scheme in schemes
-    ]
-
-
-def save_results(rows, output, url, *, reuse_keys=False):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with output.with_suffix(".csv").open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+    with output_path.open("w", newline="", encoding="utf-8") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=list(data[0]))
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(data)
 
-    fig, (total_ax, phases_ax) = plt.subplots(
-        2, 1, figsize=(10, 8), layout="constrained"
-    )
-    grouped = {
-        scheme: [row for row in rows if row["scheme"] == scheme]
-        for scheme in BACKENDS
-    }
-    for scheme, scheme_rows in grouped.items():
-        runs = [row["run"] for row in scheme_rows]
-        total_ax.plot(
-            runs, [row["total_seconds"] for row in scheme_rows],
-            marker="o", label=scheme,
+    print(f"\nSaved results to {output_path}")
+
+def plot(path, data, url=None):
+    """Save total timings and mean phase timings as a two-panel PNG."""
+    from matplotlib.figure import Figure
+
+    if not data:
+        raise ValueError("At least one timing result is required to plot.")
+
+    output_path = Path(path).with_suffix(".png")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    grouped = {}
+    for row in data:
+        grouped.setdefault(row["scheme"], []).append(row)
+
+    figure = Figure(figsize=(16, 12), layout="constrained")
+    total_axes, phase_axes = figure.subplots(2, 1)
+
+    for scheme, rows in grouped.items():
+        ordered = sorted(rows, key=lambda row: row["run"])
+        total_axes.plot(
+            [row["run"] for row in ordered],
+            [row["total_seconds"] for row in ordered],
+            marker="o",
+            label=scheme,
         )
-    key_description = "reused HE keys; initial setup excluded" if reuse_keys else "fresh HE keys each time"
-    total_ax.set_title(
-        f"{' vs '.join(BACKENDS)} — {len(rows) // len(BACKENDS)} matched runs"
-        f", {key_description}\n{url}"
-    )
-    total_ax.set_ylabel("Total seconds")
-    total_ax.legend()
-    schemes = list(BACKENDS)
-    bottom = [0.0] * len(schemes)
+
+    reused_keys = all(row.get("key_mode") == "reused" for row in data)
+    key_description = "reused keys; initial setup excluded" if reused_keys else "fresh keys each run"
+    title = " vs ".join(grouped) + " — " + key_description
+    if url:
+        title += f"\n{url}"
+    total_axes.set_title(title)
+    total_axes.set_xlabel("Measured run")
+    total_axes.set_ylabel("Total seconds")
+    total_axes.legend(loc="best")
+
+    schemes = list(grouped)
+    bottoms = [0.0] * len(schemes)
     for key, label in PHASES:
-        if reuse_keys and key == "setup_seconds":
+        if key == "setup_seconds" and reused_keys:
             label = "Build profile (initial client setup excluded)"
-        values = [mean(row[key] for row in grouped[scheme]) for scheme in schemes]
-        phases_ax.bar(schemes, values, bottom=bottom, label=label)
-        bottom = [base + value for base, value in zip(bottom, values)]
-    phases_ax.set_title("Mean time spent in each phase")
-    phases_ax.set_ylabel("Seconds")
-    phases_ax.legend()
-    total_ax.set_xlabel("Matched run")
-    total_ax.set_xticks(runs[::max(1, len(runs) // 10)])
-    for ax in (total_ax, phases_ax):
-        ax.set_ylim(bottom=0)
-        ax.grid(axis="y", alpha=0.25)
-    fig.savefig(output.with_suffix(".png"), dpi=160)
-    plt.close(fig)
+        averages = [mean(row[key] for row in grouped[scheme]) for scheme in schemes]
+        phase_axes.bar(schemes, averages, bottom=bottoms, label=label)
+        bottoms = [bottom + value for bottom, value in zip(bottoms, averages)]
 
+    phase_axes.set_title("Mean time spent in each phase")
+    phase_axes.set_ylabel("Seconds")
+    phase_axes.legend(loc="best")
 
-def print_summary(rows, *, reuse_keys=False):
-    if reuse_keys:
-        print("\nReused HE keys; initial client setup excluded from request totals.")
-        print("One-time client setup (seconds; also recorded as initial_setup_seconds):")
-        for scheme in BACKENDS:
-            row = next(row for row in rows if row["scheme"] == scheme)
-            print(f"  {scheme:<9} {row['initial_setup_seconds']:.6f}")
-        print("Public contexts are serialized, sent, and loaded on every request.")
-    else:
-        print("\nFresh HE keys each run; plaintext has no keys.")
-    print("Times in seconds. HTTP includes server timings.")
-    print("Scheme   Mean total  Median total  P95 total  Median HTTP  Load/server  Score/server")
-    for scheme in BACKENDS:
-        selected = [row for row in rows if row["scheme"] == scheme]
-        totals = [row["total_seconds"] for row in selected]
-        http = median(row["request_seconds"] for row in selected)
-        server = []
-        for key in ("server_load_seconds", "server_score_seconds"):
-            values = [row[key] for row in selected if row[key] != ""]
-            server.append(f"{median(values):.4f}" if len(values) == len(selected) else "n/a")
-        print(
-            f"{scheme:<8} {mean(totals):>10.4f}  {median(totals):>12.4f}"
-            f"  {np.percentile(totals, 95):>9.4f}  {http:>11.4f}"
-            f"  {server[0]:>11}  {server[1]:>12}"
-        )
-        print(f"         Parameters: {selected[0]['parameters']}")
-    paired = {}
-    for row in rows:
-        paired.setdefault(row["run"], {})[row["scheme"]] = row
-    differences = [
-        pair["BFV"]["total_seconds"] - pair["CKKS"]["total_seconds"]
-        for pair in paired.values()
-    ]
-    print(f"Median paired total difference (BFV - CKKS): {median(differences):+.4f} s")
-    ckks = [pair["CKKS"] for pair in paired.values()]
-    agreement = mean(row["top_agreement"] for row in ckks)
-    print(f"CKKS/BFV selected-ad agreement: {agreement:.1%}")
-    for scheme in (name for name in BACKENDS if name != "Plaintext"):
-        differences = [
-            pair[scheme]["total_seconds"] - pair["Plaintext"]["total_seconds"]
-            for pair in paired.values()
-        ]
-        print(
-            f"Median matched total difference ({scheme} - Plaintext): "
-            f"{median(differences):+.4f} s"
-        )
-    print("Server scoring includes weight encoding, dot products, and response serialization.")
-    print("Results compare the displayed parameter sets, which differ between schemes.")
+    for axes in (total_axes, phase_axes):
+        axes.set_ylim(bottom=0)
+        axes.set_axisbelow(True)
+        axes.grid(axis="y", alpha=0.3)
 
+    figure.savefig(output_path, dpi=150)
+    print(f"Saved plot to {output_path}")
+    return output_path
 
-def main(*, reuse_keys=False):
-    description = (
-        "Compare all schemes using one client/key pair per scheme across warmup and measured runs. "
-        "Initial setup is reported separately; public contexts are sent on every request."
-        if reuse_keys else __doc__
+def plot_sizes(path, data, url=None):
+    """Save mean serialized context, ciphertext, and response sizes by scheme."""
+    from matplotlib.figure import Figure
+    from matplotlib.ticker import FuncFormatter
+
+    def format_size(size, position=None):
+        for unit in ("B", "KB", "MB", "GB"):
+            if abs(size) < 1000 or unit == "GB":
+                value = f"{size:.2f}".rstrip("0").rstrip(".")
+                return f"{value} {unit}"
+            size /= 1000
+
+    if not data:
+        raise ValueError("At least one result is required to plot sizes.")
+
+    output_path = Path(path).with_suffix("")
+    output_path = output_path.with_name(output_path.name + "_sizes.png")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    grouped = {}
+    for row in data:
+        grouped.setdefault(row["scheme"], []).append(row)
+
+    schemes = list(grouped)
+    metrics = (
+        ("public_context_size", "Public context"),
+        ("ciphertext_size", "Ciphertext"),
+        ("response_size", "Server response"),
     )
-    parser = argparse.ArgumentParser(description=description)
-    parser.add_argument("--url", default="http://localhost:9000")
-    parser.add_argument("--runs", type=int, default=20, help="Measured runs of all schemes (default: 20)")
-    parser.add_argument("--warmup", type=int, default=1,
-                        help="Unmeasured runs of all schemes (default: 1)")
-    parser.add_argument("--timeout", type=float, default=120,
-                        help="HTTP connect/read timeout in seconds (default: 120)")
-    parser.add_argument("--interests", nargs="+", choices=CATEGORIES,
-                        help="Use fixed interests instead of randomizing each pair")
-    parser.add_argument("--seed", type=int, default=None,
-                        help="Optional seed for reproducible random interests")
-    parser.add_argument("--output", type=Path, default=Path("results/client_timing_reused_keys" if reuse_keys else "results/client_timing"),
-                        help="Output path stem for comparison CSV and PNG files")
+    figure = Figure(figsize=(12, 7), layout="constrained")
+    axes = figure.subplots()
+    width = 0.25
+
+    for index, (key, label) in enumerate(metrics):
+        averages = [mean(row[key] for row in grouped[scheme]) for scheme in schemes]
+        positions = [position + (index - 1) * width for position in range(len(schemes))]
+        bars = axes.bar(positions, averages, width=width, label=label)
+        axes.bar_label(bars, labels=[format_size(value) for value in averages], padding=4, fontsize=9)
+
+    title = "Mean context, ciphertext, and server response sizes"
+    if url:
+        title += f"\n{url}"
+    axes.set_title(title)
+    axes.set_xticks(range(len(schemes)), schemes)
+    axes.set_xlabel("Scheme")
+    axes.set_ylabel("Mean size (symmetric log scale)")
+    # Keep zero-byte contexts visible on the scale while comparing large payloads.
+    axes.set_yscale("symlog", linthresh=1)
+    axes.yaxis.set_major_formatter(FuncFormatter(format_size))
+    axes.set_ylim(bottom=0)
+    axes.margins(y=0.2)
+    axes.set_axisbelow(True)
+    axes.grid(axis="y", alpha=0.3)
+    axes.legend()
+    figure.supxlabel(
+        "Context and ciphertext: serialized bytes before Base64. "
+        "Response: JSON body bytes. 1 KB = 1,000 B; 1 MB = 1,000 KB.",
+        fontsize=9,
+    )
+
+    figure.savefig(output_path, dpi=150)
+    print(f"Saved size plot to {output_path}")
+    return output_path
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--runs", type=int, default=25)
+    parser.add_argument("--warmup", type=int, default=1)
+    parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument("--reuse_keys", action="store_true")
+    parser.add_argument("--output", type=Path, default=Path("results/client_timing"))
+    parser.add_argument("--url", type=str, default="http://127.0.0.1:9000")
     args = parser.parse_args()
-    if args.runs < 1 or args.warmup < 0 or not np.isfinite(args.timeout) or args.timeout <= 0:
-        parser.error("runs and timeout must be positive; warmup must be nonnegative")
 
-    # Fail before timing other schemes if the HEU environment is unavailable.
-    from ad_targeting.heu import get_heu
-    try:
-        get_heu()
-    except RuntimeError as error:
-        parser.exit(1, f"{error}\n")
-
-    # Fail before sending requests if the plot dependency is missing.
-    import matplotlib  # noqa: F401
+    if args.runs < 1 or args.warmup < 0:
+        parser.error("runs needs to be at least 1; warmup has to be at least 0")
 
     random_source = new_random_source(args.seed)
     warmup_source = new_random_source(args.seed)
-    clients = None
-    initial_setup = {}
-    if reuse_keys:
-        clients = {}
-        print("Creating one client per scheme (excluded from request totals)", flush=True)
-        for scheme, factory in BACKENDS.items():
-            start = perf_counter()
-            clients[scheme] = factory()
-            initial_setup[scheme] = perf_counter() - start
 
     rows = []
-    try:
-        print("warmup (all schemes)")
-        for i in range(args.warmup):
-            interests = args.interests or random_interests(warmup_source)
-            run_pair(args.url, interests, args.timeout, i, clients=clients)
-        for i in range(args.runs):
-            interests = args.interests or random_interests(random_source)
-            rows.extend(run_pair(args.url, interests, args.timeout, i, clients=clients))
-            print(f"\r{i + 1}/{args.runs} matched runs", end="", flush=True)
-        print("\ndone")
-    except requests.RequestException as error:
-        parser.exit(
-            1, f"Request failed: {error}\n"
-            "Start/restart the server with python -m server.server or check --url.\n"
-        )
-    except ValueError as error:
-        parser.exit(1, f"Invalid benchmark response: {error}\n")
-    if reuse_keys:
-        for row in rows:
-            row["key_mode"] = "reused"
-            row["initial_setup_seconds"] = initial_setup[row["scheme"]]
-    save_results(rows, args.output, args.url, reuse_keys=reuse_keys)
-    print_summary(rows, reuse_keys=reuse_keys)
-    print(f"Saved {args.output.with_suffix('.csv')} and {args.output.with_suffix('.png')}")
 
+    try:
+        for scheme, factory in BACKENDS.items():
+            client = None
+            initial_setup_seconds = 0.0
+
+            if args.reuse_keys:
+                start = perf_counter()
+                client = factory()
+                initial_setup_seconds = perf_counter() - start
+
+            print("warming up scheme:", scheme)
+            for i in range(args.warmup):
+                print(f"\r{i+1} / {args.warmup}", end="", flush=True)
+                runClient(args.url, random_interests(warmup_source), 30, scheme, client=client)
+
+            print("\nwarmup done")
+
+            for i in range(args.runs):
+                result = runClient(args.url, random_interests(random_source), 30, scheme, client=client)
+                rows.append({"run": i + 1,
+                             "key_mode": "reused" if args.reuse_keys else "fresh",
+                             "initial_setup_seconds": initial_setup_seconds,
+                             **result})
+                print(f"\r{i+1} / {args.runs}", end="", flush=True)
+
+            print(f"\n{scheme} done\n")
+
+    except requests.RequestException as e:
+        parser.exit(1, f"Request failed: {e}")
+
+    save(args.output.with_suffix(".csv"), rows)
+    plot(args.output, rows, url=args.url)
+    plot_sizes(args.output, rows, url=args.url)
 
 if __name__ == "__main__":
     main()
