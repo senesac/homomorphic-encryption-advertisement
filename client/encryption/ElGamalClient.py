@@ -16,15 +16,15 @@ Parameters (ad_targeting.settings, "ElGamal"):
   - FIXED_SCALE=100, shared with BFV, so values in [-1, 1] keep two decimal places.
 """
 
-from importlib.metadata import version
 import os
+from importlib.metadata import version
 
 from ad_targeting.heu import decrypt_scores, dump_ciphertexts, encode_vector, get_heu, load_ciphertexts
 from ad_targeting.settings import get_parameters
-from client.encryption.ClientEncryption import ClientEncryptionBackend
+from client.encryption.ClientEncryption import ClientEncryption
 
 
-class ElGamalClientBackend(ClientEncryptionBackend):
+class ElGamalClient(ClientEncryption):
     def __init__(self, parameters=None):
         super().__init__("ElGamal")
         self.parameters = get_parameters("ElGamal") if parameters is None else dict(parameters)

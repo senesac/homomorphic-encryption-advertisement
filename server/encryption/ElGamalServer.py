@@ -13,12 +13,16 @@ import json
 
 from ad_targeting.heu import dump_ciphertexts, encode_vector, get_heu, load_ciphertexts, load_public_context
 from ad_targeting.settings import CATEGORIES
-from server.encryption.ServerEncryption import ServerEncryptionBackend
+from server.encryption.ServerEncryption import ServerEncryption
 
 
-class ElGamalServerBackend(ServerEncryptionBackend):
+class ElGamalServer(ServerEncryption):
     def __init__(self):
         super().__init__("ElGamal")
+
+    @staticmethod
+    def _load_public_context(context_bytes):
+        return load_public_context(context_bytes, get_heu().SchemaType.ElGamal)
 
     def load_profile(self, context_bytes, ciphertext_bytes):
         """
@@ -27,7 +31,8 @@ class ElGamalServerBackend(ServerEncryptionBackend):
         Any bad input raises ValueError, which the handler turns into a 400 response.
         """
         # Public key only, can encrypt and evaluate, not decrypt
-        context = load_public_context(context_bytes, get_heu().SchemaType.ElGamal)
+        context = self.get_context(context_bytes, self._load_public_context)
+
         ciphertexts = load_ciphertexts(ciphertext_bytes, len(CATEGORIES))
         evaluator = context.evaluator()
         try:

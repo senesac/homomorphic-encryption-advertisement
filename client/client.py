@@ -6,9 +6,9 @@ import requests
 from ad_targeting.profile import build_profile
 from client.encryption.BFVClient import BFVClient
 from client.encryption.CKKSClient import CKKSClient
+from client.encryption.ElGamalClient import ElGamalClient
 from client.encryption.OUClient import OUClient
 from client.encryption.PaillierClient import PaillierClient
-from client.encryption.ElGamalClient import ElGamalClientBackend
 from client.encryption.PlaintextClient import PlaintextClient
 
 BACKENDS = {
@@ -16,7 +16,7 @@ BACKENDS = {
     "CKKS": CKKSClient,
     "Paillier": PaillierClient,
     "OU": OUClient,
-    "ElGamal": ElGamalClientBackend,
+    "ElGamal": ElGamalClient,
     "Plaintext": PlaintextClient,
 }
 parser = argparse.ArgumentParser(description="Request encrypted ad scores")
