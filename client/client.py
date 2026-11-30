@@ -8,14 +8,16 @@ from client.encryption.BFVClient import BFVClient
 from client.encryption.CKKSClient import CKKSClient
 from client.encryption.OUClient import OUClient
 from client.encryption.PaillierClient import PaillierClient
+from client.encryption.ElGamalClient import ElGamalClientBackend
 from client.encryption.PlaintextClient import PlaintextClient
 
 BACKENDS = {
     "BFV": BFVClient,
     "CKKS": CKKSClient,
     "Paillier": PaillierClient,
+    "OU": OUClient,
+    "ElGamal": ElGamalClientBackend,
     "Plaintext": PlaintextClient,
-    "OU": OUClient
 }
 parser = argparse.ArgumentParser(description="Request encrypted ad scores")
 parser.add_argument("--scheme", choices=BACKENDS, default="BFV")

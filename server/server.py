@@ -5,6 +5,7 @@ from server.encryption.BFVServer import BFVServer
 from server.encryption.CKKSServer import CKKS
 from server.encryption.OUServer import OUServer
 from server.encryption.PaillierServer import PaillierServer
+from server.encryption.ElGamalServer import ElGamalServerBackend
 from server.encryption.PlaintextServer import PlaintextServer
 
 PORT = 9000
@@ -17,6 +18,7 @@ def main():
             "BFV": BFVServer(),
             "Plaintext": PlaintextServer(),
             "Paillier": PaillierServer(),
+            "ElGamal": ElGamalServerBackend(),
             "OU": OUServer()
         }
         # Requests without a scheme retain the original BFV default.
