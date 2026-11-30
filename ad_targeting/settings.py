@@ -38,9 +38,7 @@ CATEGORIES = [
     
 PARAMETER_SETS = {
     "CKKS": {
-        "small": {"poly_modulus_degree": 4096, "coeff_mod_bit_sizes": [40, 20, 40], "scale_bits": 20},
         "chosen": {"poly_modulus_degree": 8192, "coeff_mod_bit_sizes": [60, 40, 60], "scale_bits": 40},
-        "large": {"poly_modulus_degree": 16384, "coeff_mod_bit_sizes": [60, 40, 40, 40, 40, 60], "scale_bits": 40},
     },
     "OU": {
         "chosen": {"key_size": 3072}
