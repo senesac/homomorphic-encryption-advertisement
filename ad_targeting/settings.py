@@ -51,6 +51,9 @@ PARAMETER_SETS = {
     },
     "BFV": {
         "chosen": {"poly_modulus_degree": 4096, "plain_modulus": 1032193}
+    },
+    "Regev": {
+        "chosen": {"n": 2048, "t": 2 ** 19, "q": 2 ** 48, "sigma": 3.2}
     }
 }
 

@@ -7,6 +7,7 @@ from server.encryption.ElGamalServer import ElGamalServer
 from server.encryption.OUServer import OUServer
 from server.encryption.PaillierServer import PaillierServer
 from server.encryption.PlaintextServer import PlaintextServer
+from server.encryption.RegevServer import RegevServer
 
 PORT = 9000
 
@@ -19,7 +20,8 @@ def main():
             "Plaintext": PlaintextServer(),
             "Paillier": PaillierServer(),
             "ElGamal": ElGamalServer(),
-            "OU": OUServer()
+            "OU": OUServer(),
+            "Regev": RegevServer(),
         }
         # Requests without a scheme retain the original BFV default.
         server.encryption_backend = server.encryption_backends["BFV"]
