@@ -51,6 +51,9 @@ PARAMETER_SETS = {
     },
     "BFV": {
         "chosen": {"poly_modulus_degree": 4096, "plain_modulus": 1032193}
+    },
+    "Kyber": {
+        "chosen": {"n": 256, "k": 8, "q": 1099511627689, "t": 2**19, "eta": 2}
     }
 }
 

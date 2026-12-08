@@ -4,6 +4,7 @@ from server.ad_ciphertext_handler import AdCiphertextHandler
 from server.encryption.BFVServer import BFVServer
 from server.encryption.CKKSServer import CKKS
 from server.encryption.ElGamalServer import ElGamalServer
+from server.encryption.KyberServer import KyberServer
 from server.encryption.OUServer import OUServer
 from server.encryption.PaillierServer import PaillierServer
 from server.encryption.PlaintextServer import PlaintextServer
@@ -19,6 +20,7 @@ def main():
             "Plaintext": PlaintextServer(),
             "Paillier": PaillierServer(),
             "ElGamal": ElGamalServer(),
+            "Kyber": KyberServer(),
             "OU": OUServer()
         }
         # Requests without a scheme retain the original BFV default.
