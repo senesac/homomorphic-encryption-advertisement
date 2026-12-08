@@ -9,16 +9,20 @@ import requests
 
 from ad_targeting.fake_data import new_random_source, random_interests
 from ad_targeting.profile import build_profile
+from client.encryption.BFVClient import BFVClient
+from client.encryption.CKKSClient import CKKSClient
 from client.encryption.ElGamalClient import ElGamalClient
 from client.encryption.KyberClient import KyberClient
+from client.encryption.OUClient import OUClient
+from client.encryption.PaillierClient import PaillierClient
 from client.encryption.PlaintextClient import PlaintextClient
 from client.encryption.RegevClient import RegevClient
 
 BACKENDS = {
-    # "CKKS": CKKSClient,
-    # "BFV": BFVClient,
-    # "Paillier": PaillierClient,
-    # "OU": OUClient,
+    "CKKS": CKKSClient,
+    "BFV": BFVClient,
+    "Paillier": PaillierClient,
+    "OU": OUClient,
     "ElGamal": ElGamalClient,
     "Kyber": KyberClient,
     "Regev": RegevClient,
