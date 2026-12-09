@@ -26,9 +26,12 @@ class CKKSClient(ClientEncryption):
         
     def public_context(self):
         """Return serialized public context bytes without the secret key."""
-        public_copy = self.context.copy()
-        public_copy.make_context_public()
-        return public_copy.serialize(save_galois_keys=True, save_relin_keys=True)
+        return self.context.serialize(
+            save_public_key=True,
+            save_secret_key=False,
+            save_galois_keys=True,
+            save_relin_keys=False,
+        )
 
     def encrypt_data(self, data):
         """Encrypt numeric values and return serialized ciphertext bytes."""

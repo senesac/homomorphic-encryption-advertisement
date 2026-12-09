@@ -21,9 +21,12 @@ class BFVClient(ClientEncryption):
         self.context.generate_galois_keys()
 
     def public_context(self):
-        public_copy = self.context.copy()
-        public_copy.make_context_public()
-        return public_copy.serialize(save_galois_keys=True)
+        return self.context.serialize(
+            save_public_key=True,
+            save_secret_key=False,
+            save_galois_keys=True,
+            save_relin_keys=False,
+        )
 
     def encrypt_data(self, data):
         encoded = np.rint(np.asarray(data) * FIXED_SCALE).astype(np.int64)
