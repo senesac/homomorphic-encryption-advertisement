@@ -12,12 +12,12 @@ from ad_targeting.fake_data import new_random_source, random_interests
 from client.encryption.BFVClient import BFVClient
 from client.encryption.CKKSClient import CKKSClient
 from client.encryption.ElGamalClient import ElGamalClient
+from client.encryption.KyberClient import KyberClient
 from client.encryption.OUClient import OUClient
 from client.encryption.PaillierClient import PaillierClient
 from client.encryption.PlaintextClient import PlaintextClient
 from scripts.generate_ads import generate_ads
 from scripts.time_client import runClient, save
-from server.encryption.KyberServer import KyberServer
 
 BACKENDS = {
     "CKKS": CKKSClient,
@@ -25,7 +25,7 @@ BACKENDS = {
     "Paillier": PaillierClient,
     "OU": OUClient,
     "ElGamal": ElGamalClient,
-    "Kyber": KyberServer,
+    "Kyber": KyberClient,
     "Plaintext": PlaintextClient,
 }
 
@@ -176,9 +176,9 @@ def main():
                         client = factory()
                         setup = perf_counter() - start
                     for interests in warmups:
-                        runClient(url, interests, args.timeout, scheme, client=client, client_factory=factory)
+                        runClient(url, interests, args.timeout, scheme, client=client)
                     for run, interests in enumerate(profiles, 1):
-                        result = runClient(url, interests, args.timeout, scheme, client=client, client_factory=factory)
+                        result = runClient(url, interests, args.timeout, scheme, client=client)
                         rows.append({
                             "ad_count": size, "run": run, "seed": args.seed,
                             "key_mode": "reused" if args.reuse_keys else "fresh",

@@ -16,7 +16,6 @@ from client.encryption.KyberClient import KyberClient
 from client.encryption.OUClient import OUClient
 from client.encryption.PaillierClient import PaillierClient
 from client.encryption.PlaintextClient import PlaintextClient
-from client.encryption.RegevClient import RegevClient
 
 BACKENDS = {
     "CKKS": CKKSClient,
@@ -25,7 +24,6 @@ BACKENDS = {
     "OU": OUClient,
     "ElGamal": ElGamalClient,
     "Kyber": KyberClient,
-    "Regev": RegevClient,
     "Plaintext": PlaintextClient,
 }
 PHASES = (
@@ -84,7 +82,8 @@ def runClient(url, interests, timeout, scheme, client=None):
         "total_seconds": end - start,
         "public_context_size": len(public_context),
         "ciphertext_size": len(encrypted_profile),
-        "response_size": len(req.content)
+        "response_size": len(req.content),
+        "total_data_sent": len(public_context) + len(encrypted_profile),
     }
 
 def save(path, data):
@@ -99,7 +98,7 @@ def save(path, data):
     print(f"\nSaved results to {output_path}")
 
 def plot(path, data, url=None):
-    """Save total timings and mean phase timings as a two-panel PNG."""
+    """Save mean phase timings as a stacked bar chart."""
     from matplotlib.figure import Figure
 
     if not data:
@@ -112,28 +111,14 @@ def plot(path, data, url=None):
     for row in data:
         grouped.setdefault(row["scheme"], []).append(row)
 
-    figure = Figure(figsize=(16, 12), layout="constrained")
-    total_axes, phase_axes = figure.subplots(2, 1)
-
-    for scheme, rows in grouped.items():
-        ordered = sorted(rows, key=lambda row: row["run"])
-        total_axes.plot(
-            [row["run"] for row in ordered],
-            [row["total_seconds"] for row in ordered],
-            marker="o",
-            label=scheme,
-        )
+    figure = Figure(figsize=(16, 7), layout="constrained")
+    phase_axes = figure.subplots()
 
     reused_keys = all(row.get("key_mode") == "reused" for row in data)
     key_description = "reused keys; initial setup excluded" if reused_keys else "fresh keys each run"
     title = " vs ".join(grouped) + " — " + key_description
-    if url:
-        title += f"\n{url}"
-    total_axes.set_title(title)
-    total_axes.set_xlabel("Measured run")
-    total_axes.set_ylabel("Total seconds")
-    total_axes.legend(loc="best")
-
+    # if url:
+    #     title += f"\n{url}"
     schemes = list(grouped)
     bottoms = [0.0] * len(schemes)
     for key, label in PHASES:
@@ -143,14 +128,13 @@ def plot(path, data, url=None):
         phase_axes.bar(schemes, averages, bottom=bottoms, label=label)
         bottoms = [bottom + value for bottom, value in zip(bottoms, averages)]
 
-    phase_axes.set_title("Mean time spent in each phase")
+    phase_axes.set_title(f"Mean time spent in each phase\n{title}")
     phase_axes.set_ylabel("Seconds")
     phase_axes.legend(loc="best")
 
-    for axes in (total_axes, phase_axes):
-        axes.set_ylim(bottom=0)
-        axes.set_axisbelow(True)
-        axes.grid(axis="y", alpha=0.3)
+    phase_axes.set_ylim(bottom=0)
+    phase_axes.set_axisbelow(True)
+    phase_axes.grid(axis="y", alpha=0.3)
 
     figure.savefig(output_path, dpi=150)
     print(f"Saved plot to {output_path}")
@@ -270,7 +254,6 @@ def main():
 
     save(args.output.with_suffix(".csv"), rows)
     plot(args.output, rows, url=args.url)
-    plot_sizes(args.output, rows, url=args.url)
 
 if __name__ == "__main__":
     main()
