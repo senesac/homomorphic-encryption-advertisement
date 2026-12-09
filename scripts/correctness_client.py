@@ -16,13 +16,13 @@ from client.encryption.PaillierClient import PaillierClient
 from client.encryption.PlaintextClient import PlaintextClient
 
 BACKENDS = {
+    "Plaintext": PlaintextClient,
     "CKKS": CKKSClient,
     "BFV": BFVClient,
     "Paillier": PaillierClient,
     "OU": OUClient,
     "ElGamal": ElGamalClient,
     "Kyber": KyberClient,
-    "Plaintext": PlaintextClient,
 }
 
 def runClient(url, interests, timeout, scheme, client=None):
@@ -82,17 +82,30 @@ def main():
     interests_by_round = [random_interests(random_source) for _ in range(args.runs)]
 
     rows = []
+    plaintext_ads = {}
 
     try:
         for scheme, factory in BACKENDS.items():
             client = factory()
+            matches = 0
 
             for round_number, interests in enumerate(interests_by_round, start=1):
                 result = runClient(args.url, interests, 30, scheme, client=client)
                 rows.append({"run": round_number, **result})
-                print(f"\r{round_number} / {args.runs}", end="", flush=True)
 
-            print(f"\n{scheme} done\n")
+                chosen_ad = result["chosen_ad"]
+                if scheme == "Plaintext":
+                    plaintext_ads[round_number] = chosen_ad
+                matches += chosen_ad == plaintext_ads[round_number]
+
+                print(
+                    f"\r{scheme} {round_number} / {args.runs} | "
+                    f"accuracy {matches / round_number:.1%} ({matches}/{round_number})",
+                    end="",
+                    flush=True,
+                )
+
+            print()
 
     except requests.RequestException as e:
         parser.exit(1, f"Request failed: {e}")
